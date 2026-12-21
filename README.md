@@ -25,6 +25,7 @@ SECRET CARD เป็นแอปติวสอบสำหรับผู้�
 |---|---|---|
 | นักวิเคราะห์นโยบายและแผน | ปภ. (กรมป้องกันและบรรเทาสาธารณภัย) ปี 2569 | 3 Part · 50 ชุดการ์ด · 36 ชุดข้อสอบ |
 | นักวิชาการคอมพิวเตอร์ปฏิบัติการ | สพฐ. (สำนักงานคณะกรรมการการศึกษาขั้นพื้นฐาน) | 7 ชุดการ์ด (700 ข้อ) · 7 ชุดข้อสอบ พร้อมเฉลยคำอธิบาย |
+| นักวิชาการพัฒนาชุมชน (พัฒนากร) | พช. (กรมการพัฒนาชุมชน) ปี 2569 | 5 Part · 54 ชุดการ์ด (5,578 ข้อ) · 54 ชุดข้อสอบ พร้อมเฉลยคำอธิบาย |
 
 โครงสร้างออกแบบให้รองรับการเพิ่มตำแหน่ง/หัวข้อใหม่ได้ง่าย — เพิ่มรายการใน `POSITIONS` (หน้าเลือกหัวข้อ) + config ใน `App.tsx` เท่านั้น
 
@@ -73,15 +74,18 @@ secret-card/
 │   ├── types.ts            # TypeScript types (Card, Part, Position, ExamProgress, ...)
 │   ├── questions.json      # คลังการ์ด ปภ. (auto-generated, lazy-loaded)
 │   ├── exams_index.ts      # ดัชนีข้อสอบ ปภ. (auto-generated)
-│   └── exams_sphu_index.ts # ดัชนีข้อสอบ สพฐ. (auto-generated)
+│   ├── exams_sphu_index.ts # ดัชนีข้อสอบ สพฐ. (auto-generated)
+│   └── exams_cdd_index.ts  # ดัชนีข้อสอบ พช. (auto-generated)
 ├── data/
 │   ├── paph/               # ข้อมูลดิบ ปภ.: chapters (25 ไฟล์), exams (36 ไฟล์)
-│   ├── sphu/               # ข้อมูลดิบ สพฐ.: exams (7 ไฟล์), cards.json (700 การ์ด)
+│   ├── sphu/               # ข้อมูลดิบ สพฐ.: exams (57 ไฟล์), cards.json (700 การ์ด)
+│   ├── cdd/                # ข้อมูลดิบ พช.: exams (54 ไฟล์), cards.json (5,578 การ์ด)
 │   └── COM/                # ต้นฉบับ PDF จากเว็บราชการ (ใช้แปลงเท่านั้น)
 ├── scripts/                # สคริปต์แปลง/สร้างข้อมูล (run ด้วย npx tsx / node)
 │   ├── build_questions.cjs        # chapters → src/questions.json
-│   ├── generate_exams_index.cjs   # สร้างดัชนีข้อสอบทั้งสองตำแหน่ง
+│   ├── generate_exams_index.cjs   # สร้างดัชนีข้อสอบทั้งสามตำแหน่ง
 │   ├── convert_com_to_sphu.cjs    # ข้อมูล COM → data/sphu
+│   ├── import_cdd_exams_and_cards.cjs # PDF พช. → data/cdd
 │   └── extract_exams*.cjs         # แยกข้อสอบจาก PDF → JSON
 ├── public/
 │   ├── manifest.json       # PWA manifest
@@ -101,7 +105,7 @@ node scripts/generate_exams_index.cjs
 node scripts/build_questions.cjs
 ```
 
-> ⚠️ ไฟล์ `src/questions.json`, `src/exams_index.ts`, `src/exams_sphu_index.ts` เป็นไฟล์ **auto-generated** — ควรแก้ผ่านสคริปต์/ข้อมูลดิบเท่านั้น ไม่ควรแก้โดยตรง
+> ⚠️ ไฟล์ `src/questions.json`, `src/exams_index.ts`, `src/exams_sphu_index.ts`, `src/exams_cdd_index.ts` เป็นไฟล์ **auto-generated** — ควรแก้ผ่านสคริปต์/ข้อมูลดิบเท่านั้น ไม่ควรแก้โดยตรง
 
 ## 📱 ติดตั้งเป็นแอป Android (Capacitor)
 

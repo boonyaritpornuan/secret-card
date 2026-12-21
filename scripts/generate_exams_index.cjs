@@ -14,10 +14,45 @@ const configs = [
     baseVar: 'examsSphuIndex',
     loaderVar: 'examsSphuLoaders',
   },
+  {
+    examsDir: path.join(__dirname, '../data/cdd/exams'),
+    outputFile: path.join(__dirname, '../src/exams_cdd_index.ts'),
+    baseVar: 'examsCddIndex',
+    loaderVar: 'examsCddLoaders',
+    // Follow the order of parts/sets defined for the official exam blueprint
+    metaOrderFile: path.join(__dirname, '../data/cdd/new_parts_meta.json'),
+  },
 ];
 
-for (const { examsDir, outputFile, baseVar, loaderVar } of configs) {
-  const files = fs.readdirSync(examsDir).filter(f => f.endsWith('.json'));
+for (const { examsDir, outputFile, baseVar, loaderVar, metaOrderFile } of configs) {
+  let files = fs.readdirSync(examsDir).filter(f => f.endsWith('.json'));
+
+  let categoryByTitle = null;
+  let categoryTitleByCategory = null;
+  let topicByTitle = null;
+  if (metaOrderFile && fs.existsSync(metaOrderFile)) {
+    const meta = JSON.parse(fs.readFileSync(metaOrderFile, 'utf8'));
+    const order = meta.flatMap(part => part.sets.map(s => s.label));
+    const rank = new Map(order.map((title, idx) => [title, idx]));
+    categoryByTitle = new Map();
+    categoryTitleByCategory = new Map();
+    topicByTitle = new Map();
+    for (const part of meta) {
+      const category = part.shortTitle || part.catName;
+      categoryTitleByCategory.set(category, part.catName);
+      for (const s of part.sets) {
+        categoryByTitle.set(s.label, category);
+        if (s.topic) topicByTitle.set(s.label, s.topic);
+      }
+    }
+    files.sort((a, b) => {
+      const ta = a.replace(/\.json$/, '');
+      const tb = b.replace(/\.json$/, '');
+      const ra = rank.has(ta) ? rank.get(ta) : Number.MAX_SAFE_INTEGER;
+      const rb = rank.has(tb) ? rank.get(tb) : Number.MAX_SAFE_INTEGER;
+      return ra - rb || ta.localeCompare(tb, 'th');
+    });
+  }
 
   let indexEntries = [];
   let loaderEntries = [];
@@ -29,11 +64,22 @@ for (const { examsDir, outputFile, baseVar, loaderVar } of configs) {
     const dirRel = path.relative(path.join(__dirname, '..', 'src'), examsDir).replace(/\\/g, '/');
     const importPath = `${dirRel}/${file}`;
 
-    indexEntries.push({
+    const entry = {
       id: importPath,
       title: title,
       count: content.length
-    });
+    };
+    if (categoryByTitle && categoryByTitle.has(title)) {
+      const category = categoryByTitle.get(title);
+      entry.category = category;
+      if (categoryTitleByCategory && categoryTitleByCategory.has(category)) {
+        entry.categoryTitle = categoryTitleByCategory.get(category);
+      }
+      if (topicByTitle && topicByTitle.has(title)) {
+        entry.topic = topicByTitle.get(title);
+      }
+    }
+    indexEntries.push(entry);
 
     loaderEntries.push(`  '${importPath}': () => import('${importPath}'),`);
   }
@@ -45,6 +91,9 @@ export interface ExamIndexItem {
   id: string;
   title: string;
   count: number;
+  category?: string;
+  categoryTitle?: string;
+  topic?: string;
 }
 
 export const ${baseVar}: ExamIndexItem[] = ${JSON.stringify(indexEntries, null, 2)};

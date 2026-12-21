@@ -15,7 +15,7 @@ export default function ExamList({
   examProgressRecords,
   onResetExamProgress,
 }: {
-  exams: { id: string; title: string; count: number }[];
+  exams: { id: string; title: string; count: number; category?: string; categoryTitle?: string; topic?: string }[];
   loaders: Record<string, () => Promise<any>>;
   onSelectExam: (examId: string, questions: ExamQuestion[]) => void;
   onGoToHub: () => void;
@@ -58,28 +58,44 @@ export default function ExamList({
 
   const overallExamPct = totalExamQuestions > 0 ? (totalCorrectExamAnswers / totalExamQuestions) * 100 : 0;
 
-  // Check if exams have category prefixes like [ภาค ก], [ภาค ข 1], [ภาค ข 2]
+  const getExamCategory = (exam: { title: string; category?: string }) => {
+    if (exam.category) return exam.category;
+    const m = exam.title.match(/^\[([^\]]+)\]\s*/);
+    return m ? m[1] : null;
+  };
+
+  const categoryLabels = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const e of exams) {
+      const cat = getExamCategory(e);
+      if (cat && e.categoryTitle && !map.has(cat)) map.set(cat, e.categoryTitle);
+    }
+    return map;
+  }, [exams]);
+
+  // Check if exams have categories (curriculum sections or title prefixes like [ภาค ก])
   const hasCategories = useMemo(() => {
-    return exams.some(e => e.title.startsWith('['));
+    return exams.some(e => getExamCategory(e) !== null);
   }, [exams]);
 
   const categories = useMemo(() => {
     if (!hasCategories) return [];
+    const counts = new Map<string, number>();
+    for (const e of exams) {
+      const cat = getExamCategory(e);
+      if (cat) counts.set(cat, (counts.get(cat) || 0) + 1);
+    }
     return [
       { id: 'all', label: 'ทั้งหมด', count: exams.length },
-      { id: 'k', label: 'ภาค ก', count: exams.filter(e => e.title.includes('[ภาค ก]')).length },
-      { id: 'kb1', label: 'ภาค ข 1', count: exams.filter(e => e.title.includes('[ภาค ข 1]')).length },
-      { id: 'kb2', label: 'ภาค ข 2', count: exams.filter(e => e.title.includes('[ภาค ข 2]')).length },
-    ].filter(c => c.id === 'all' || c.count > 0);
+      ...Array.from(counts.entries()).map(([label, count]) => ({ id: label, label, count })),
+    ];
   }, [exams, hasCategories]);
 
   const filteredExams = useMemo(() => {
     return exams.filter(exam => {
       // Category filter
       if (hasCategories && selectedCategory !== 'all') {
-        if (selectedCategory === 'k' && !exam.title.includes('[ภาค ก]')) return false;
-        if (selectedCategory === 'kb1' && !exam.title.includes('[ภาค ข 1]')) return false;
-        if (selectedCategory === 'kb2' && !exam.title.includes('[ภาค ข 2]')) return false;
+        if (getExamCategory(exam) !== selectedCategory) return false;
       }
       // Search filter
       if (searchQuery.trim()) {
@@ -89,6 +105,43 @@ export default function ExamList({
       return true;
     });
   }, [exams, hasCategories, selectedCategory, searchQuery]);
+
+  // Keep curriculum order (5.1 -> 5.5) and sub-topic order within each section
+  const groupedExams = useMemo(() => {
+    const groups: { key: string; label: string | null; items: typeof filteredExams }[] = [];
+    if (!hasCategories) {
+      if (filteredExams.length > 0) groups.push({ key: '__all', label: null, items: filteredExams });
+      return groups;
+    }
+    const byCat = new Map<string, { key: string; label: string | null; items: typeof filteredExams }>();
+    for (const exam of filteredExams) {
+      const cat = getExamCategory(exam) || 'อื่น ๆ';
+      let group = byCat.get(cat);
+      if (!group) {
+        group = { key: cat, label: categoryLabels.get(cat) || cat, items: [] };
+        byCat.set(cat, group);
+        groups.push(group);
+      }
+      group.items.push(exam);
+    }
+    return groups;
+  }, [filteredExams, hasCategories, categoryLabels]);
+
+  const groupItemsByTopic = (items: typeof filteredExams) => {
+    const groups: { key: string; topic: string | null; items: typeof filteredExams }[] = [];
+    const byTopic = new Map<string, { key: string; topic: string | null; items: typeof filteredExams }>();
+    for (const exam of items) {
+      const topic = exam.topic || '';
+      let group = byTopic.get(topic);
+      if (!group) {
+        group = { key: topic || '__notopic', topic: topic || null, items: [] };
+        byTopic.set(topic, group);
+        groups.push(group);
+      }
+      group.items.push(exam);
+    }
+    return groups;
+  };
 
   return (
     <div className="max-w-4xl mx-auto p-4 sm:p-6 pb-24 font-sans select-none animate-[fadeIn_300ms_ease]">
@@ -218,46 +271,73 @@ export default function ExamList({
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4">
-        {filteredExams.length === 0 ? (
-          <div className="text-center py-12 bg-[#0c1f38]/40 border border-white/5 rounded-2xl text-white/40 text-sm">
-            ไม่พบชุดข้อสอบที่ตรงกับการค้นหา
-          </div>
-        ) : (
-          filteredExams.map((exam) => {
-            const progress = examProgressRecords.find((r) => r.examId === exam.id);
-            const scorePct = progress ? Math.round((progress.score / progress.totalQuestions) * 100) : null;
-            
-            return (
-              <div
-                key={exam.id}
-                className="bg-[#0c1f38] border border-white/5 hover:border-indigo-500/30 rounded-2xl p-5 shadow-[0_2px_12px_rgba(0,0,0,0.2)] hover:bg-[#12243e] transition-all flex flex-col group"
-              >
-                <h3 className="text-base font-bold text-white/95 group-hover:text-indigo-400 transition-colors flex-1">{exam.title}</h3>
-                
-                {scorePct !== null && (
-                  <div className="mt-2.5 self-start">
-                    <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg">
-                      คะแนนล่าสุด: {progress?.score} / {progress?.totalQuestions} ({scorePct}%)
-                    </span>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between mt-4.5 pt-3 border-t border-white/5">
-                  <span className="text-xs text-white/40 font-semibold">{exam.count} คำถาม</span>
-                  <button
-                    onClick={() => handleStart(exam.id)}
-                    className="px-4 py-2 bg-gradient-to-r from-indigo-600 to-indigo-500 hover:brightness-105 active:scale-95 text-white text-[12px] font-bold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer shadow-[0_2px_8px_rgba(99,102,241,0.2)]"
-                  >
-                    <Play className="h-3.5 w-3.5 fill-white" />
-                    <span>เริ่มทำข้อสอบ</span>
-                  </button>
+      {filteredExams.length === 0 ? (
+        <div className="text-center py-12 bg-[#0c1f38]/40 border border-white/5 rounded-2xl text-white/40 text-sm">
+          ไม่พบชุดข้อสอบที่ตรงกับการค้นหา
+        </div>
+      ) : (
+        <div className="flex flex-col">
+          {groupedExams.map((group) => (
+            <div key={group.key} className={group.label ? 'mb-7' : ''}>
+              {group.label && (
+                <div className="flex items-center gap-2 mb-3 mt-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-indigo-400 shrink-0" />
+                  <h3 className="text-sm font-extrabold text-indigo-300 leading-snug">{group.label}</h3>
+                  <span className="text-[10px] font-bold text-white/40 bg-white/5 border border-white/10 px-2 py-0.5 rounded-full shrink-0">
+                    {group.items.length} ชุด
+                  </span>
                 </div>
-              </div>
-            );
-          })
-        )}
-      </div>
+              )}
+
+              {groupItemsByTopic(group.items).map((topicGroup) => (
+                <div key={topicGroup.key} className={topicGroup.topic ? 'mb-4' : ''}>
+                  {topicGroup.topic && (
+                    <div className="flex items-start gap-1.5 mb-2 pl-2">
+                      <span className="text-[10px] text-indigo-400/80 mt-0.5">▸</span>
+                      <span className="text-[12px] font-bold text-white/60 leading-snug">{topicGroup.topic}</span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 gap-4">
+                    {topicGroup.items.map((exam) => {
+                      const progress = examProgressRecords.find((r) => r.examId === exam.id);
+                      const scorePct = progress ? Math.round((progress.score / progress.totalQuestions) * 100) : null;
+
+                      return (
+                        <div
+                          key={exam.id}
+                          className="bg-[#0c1f38] border border-white/5 hover:border-indigo-500/30 rounded-2xl p-5 shadow-[0_2px_12px_rgba(0,0,0,0.2)] hover:bg-[#12243e] transition-all flex flex-col group"
+                        >
+                          <h3 className="text-base font-bold text-white/95 group-hover:text-indigo-400 transition-colors flex-1">{exam.title}</h3>
+
+                          {scorePct !== null && (
+                            <div className="mt-2.5 self-start">
+                              <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg">
+                                คะแนนล่าสุด: {progress?.score} / {progress?.totalQuestions} ({scorePct}%)
+                              </span>
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-between mt-4.5 pt-3 border-t border-white/5">
+                            <span className="text-xs text-white/40 font-semibold">{exam.count} คำถาม</span>
+                            <button
+                              onClick={() => handleStart(exam.id)}
+                              className="px-4 py-2 bg-gradient-to-r from-indigo-600 to-indigo-500 hover:brightness-105 active:scale-95 text-white text-[12px] font-bold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer shadow-[0_2px_8px_rgba(99,102,241,0.2)]"
+                            >
+                              <Play className="h-3.5 w-3.5 fill-white" />
+                              <span>เริ่มทำข้อสอบ</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Reset Confirmation Modal */}
       <ConfirmResetModal

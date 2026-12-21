@@ -43,6 +43,17 @@ const POSITIONS: PositionCardInfo[] = [
     orgColor: 'text-indigo-400',
     icon: 'computer',
   },
+  {
+    id: 'cdd',
+    title: 'นักวิชาการพัฒนาชุมชน (พัฒนากร)',
+    year: '2569',
+    org: 'พช.',
+    desc: 'กฎหมาย นโยบาย แผนงาน และการพัฒนาชุมชนของกรมการพัฒนาชุมชน',
+    theme: 'from-emerald-500/15 to-emerald-400/5 text-emerald-400 border-emerald-500/40',
+    border: 'hover:border-emerald-400/60',
+    orgColor: 'text-emerald-400',
+    icon: 'book',
+  },
 ];
 
 export default function PositionList({ onStart }: PositionListProps) {

@@ -15,7 +15,9 @@ import Hub from './components/Hub';
 import { Card, Part, SetProgress, ExamProgress, Position, PositionId } from './types';
 import { examsIndex, examLoaders } from './exams_index';
 import { examsSphuIndex, examsSphuLoaders } from './exams_sphu_index';
+import { examsCddIndex, examsCddLoaders } from './exams_cdd_index';
 import sphuPartsMeta from '../data/sphu/new_parts_meta.json';
+import cddPartsMeta from '../data/cdd/new_parts_meta.json';
 
 export default function App() {
   const [currentView, setCurrentView] = useState<'positionList' | 'hub' | 'home' | 'study' | 'finish' | 'examList' | 'examSession' | 'examResult'>('positionList');
@@ -40,7 +42,9 @@ export default function App() {
     const loader =
       activePositionId === 'paph'
         ? import('./questions.json')
-        : import('../data/sphu/cards.json');
+        : activePositionId === 'cdd'
+          ? import('../data/cdd/cards.json')
+          : import('../data/sphu/cards.json');
     loader
       .then((m: any) => {
         if (cancelled) return;
@@ -231,10 +235,64 @@ export default function App() {
     },
   ];
 
-  const toExamItem = (e: { id: string; title: string; count: number }) => ({
+  const cddPartSets: Part['sets'][] = cddPartsMeta.map((part: any) =>
+    part.sets.map((s: any) => ({
+      id: s.id,
+      label: s.label,
+      cards: data[s.cardKey] || []
+    }))
+  );
+
+  const cddParts: Part[] = [
+    {
+      id: 1,
+      shortTitle: '5.1 แนวความคิด',
+      title: '5.1 แนวความคิดและหลักการพัฒนาชุมชน',
+      subtitle: 'แนวความคิด ปรัชญา หลักการ กระบวนการ และวิธีการปฏิบัติงานพัฒนาชุมชน',
+      description: 'แนวความคิด ปรัชญาเศรษฐกิจพอเพียง หลักการ กระบวนการ และวิธีการปฏิบัติงานพัฒนาชุมชน',
+      sets: cddPartSets[0] || [],
+    },
+    {
+      id: 2,
+      shortTitle: '5.2 กรม พช.',
+      title: '5.2 กรมการพัฒนาชุมชน',
+      subtitle: 'ประวัติความเป็นมา ภารกิจ วิสัยทัศน์ ค่านิยมองค์กร ประเด็นการพัฒนา และโครงการสำคัญ',
+      description: 'ความรู้ทั่วไปเกี่ยวกับกรมการพัฒนาชุมชน ประเด็นการพัฒนา โครงการ/กิจกรรม และกฎหมายภารกิจที่เกี่ยวข้อง',
+      sets: cddPartSets[1] || [],
+    },
+    {
+      id: 3,
+      shortTitle: '5.3 กฎหมาย',
+      title: '5.3 กฎหมายและระเบียบที่เกี่ยวข้อง',
+      subtitle: 'รัฐธรรมนูญ พรบ. และระเบียบที่เกี่ยวข้องกับการปฏิบัติราชการทั่วไป',
+      description: 'รัฐธรรมนูญ บริหารราชการแผ่นดิน ข้อมูลข่าวสาร ข้าราชการพลเรือน คุ้มครองข้อมูลส่วนบุคคล จัดซื้อจัดจ้าง งานสารบรรณ และจริยธรรม',
+      sets: cddPartSets[2] || [],
+    },
+    {
+      id: 4,
+      shortTitle: '5.4 ยุทธศาสตร์',
+      title: '5.4 ยุทธศาสตร์ชาติและนโยบายรัฐบาล',
+      subtitle: 'ยุทธศาสตร์ชาติ 20 ปี นโยบายรัฐบาล และแผนปฏิบัติราชการกระทรวงมหาดไทย',
+      description: 'ยุทธศาสตร์ชาติ 20 ปี แผนแม่บท แผนพัฒนาเศรษฐกิจและสังคมแห่งชาติ นโยบายรัฐบาล และแผนปฏิบัติราชการ',
+      sets: cddPartSets[3] || [],
+    },
+    {
+      id: 5,
+      shortTitle: '5.5 ปัจจุบัน',
+      title: '5.5 เศรษฐกิจ สังคม การเมือง และเหตุการณ์ปัจจุบัน',
+      subtitle: 'ความรู้ทั่วไปเกี่ยวกับเศรษฐกิจ สังคม การเมือง และเหตุการณ์ปัจจุบัน',
+      description: 'สถานการณ์ปัจจุบัน เศรษฐกิจ สังคม และการเมืองที่เกี่ยวข้อง',
+      sets: cddPartSets[4] || [],
+    },
+  ];
+
+  const toExamItem = (e: { id: string; title: string; count: number; category?: string; categoryTitle?: string; topic?: string }) => ({
     id: e.id,
     title: e.title,
     count: e.count,
+    ...(e.category ? { category: e.category } : {}),
+    ...(e.categoryTitle ? { categoryTitle: e.categoryTitle } : {}),
+    ...(e.topic ? { topic: e.topic } : {}),
   });
 
   const positions: Record<PositionId, Position> = {
@@ -261,6 +319,18 @@ export default function App() {
       examLoaders: examsSphuLoaders,
       progressKey: 'sc_progress_records_sphu',
       examProgressKey: 'sc_exam_progress_records_sphu',
+    },
+    cdd: {
+      id: 'cdd',
+      name: 'นักวิชาการพัฒนาชุมชน (พัฒนากร)',
+      subtitle: 'นักวิชาการพัฒนาชุมชน (พัฒนากร) พช.',
+      tagline: 'กรมการพัฒนาชุมชน (พช.)',
+      badge: 'PERSONAL TUTOR',
+      parts: cddParts,
+      exams: examsCddIndex.map(toExamItem),
+      examLoaders: examsCddLoaders,
+      progressKey: 'sc_progress_records_cdd',
+      examProgressKey: 'sc_exam_progress_records_cdd',
     },
   };
 
@@ -393,13 +463,6 @@ export default function App() {
     try {
       localStorage.removeItem(activePosition.progressKey);
       localStorage.removeItem(activePosition.examProgressKey);
-      if (activePositionId === 'paph') {
-        localStorage.removeItem('sc_progress_records');
-        localStorage.removeItem('sc_exam_progress_records');
-      } else {
-        localStorage.removeItem('sc_progress_records_sphu');
-        localStorage.removeItem('sc_exam_progress_records_sphu');
-      }
     } catch (e) {
       console.warn("Could not clear progress from localStorage:", e);
     }
@@ -410,11 +473,6 @@ export default function App() {
     setProgressRecords([]);
     try {
       localStorage.removeItem(activePosition.progressKey);
-      if (activePositionId === 'paph') {
-        localStorage.removeItem('sc_progress_records');
-      } else {
-        localStorage.removeItem('sc_progress_records_sphu');
-      }
     } catch (e) {
       console.warn("Could not clear flashcard progress from localStorage:", e);
     }
@@ -425,11 +483,6 @@ export default function App() {
     setExamProgressRecords([]);
     try {
       localStorage.removeItem(activePosition.examProgressKey);
-      if (activePositionId === 'paph') {
-        localStorage.removeItem('sc_exam_progress_records');
-      } else {
-        localStorage.removeItem('sc_exam_progress_records_sphu');
-      }
     } catch (e) {
       console.warn("Could not clear exam progress from localStorage:", e);
     }

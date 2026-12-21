@@ -155,7 +155,7 @@ export default function Home({
                   : 'text-white/40 hover:text-white/60 hover:bg-white/5'
               }`}
             >
-              {p.title.replace("ความรู้", "")}
+              {p.shortTitle || p.title.replace("ความรู้", "")}
             </button>
           );
         })}

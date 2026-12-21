@@ -20,6 +20,7 @@ export interface SetProgress {
 export interface Part {
   id: number;
   title: string;
+  shortTitle?: string;
   subtitle: string;
   description: string;
   sets: {
@@ -49,7 +50,7 @@ export interface ExamProgress {
   lastUpdated: string;
 }
 
-export type PositionId = 'paph' | 'sphu';
+export type PositionId = 'paph' | 'sphu' | 'cdd';
 
 export interface Position {
   id: PositionId;
@@ -58,7 +59,7 @@ export interface Position {
   tagline: string;
   badge: string;
   parts: Part[];
-  exams: { id: string; title: string; count: number }[];
+  exams: { id: string; title: string; count: number; category?: string; categoryTitle?: string; topic?: string }[];
   examLoaders: Record<string, () => Promise<any>>;
   progressKey: string;
   examProgressKey: string;

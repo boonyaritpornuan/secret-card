@@ -5,6 +5,9 @@ export interface ExamIndexItem {
   id: string;
   title: string;
   count: number;
+  category?: string;
+  categoryTitle?: string;
+  topic?: string;
 }
 
 export const examsIndex: ExamIndexItem[] = [
